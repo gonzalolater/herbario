@@ -5,10 +5,48 @@ function App() {
   const [activeTab, setActiveTab] = useState('inicio')
   const [formData, setFormData] = useState({ nombre: '', email: '', mensaje: '' })
   const [enviado, setEnviado] = useState(false)
+  const [enviando, setEnviando] = useState(false)
+  const [errorEnvio, setErrorEnvio] = useState('')
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
-    setEnviado(true)
+    setEnviando(true)
+    setErrorEnvio('')
+
+    try {
+      const response = await fetch('https://formsubmit.co/ajax/aguilar.daniel.gonzalo@gmail.com', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          _subject: `Nueva consulta de ${formData.nombre} - Herbario Químico Artesanal`,
+          _captcha: 'false',
+          Nombre: formData.nombre,
+          Correo: formData.email,
+          Mensaje: formData.mensaje,
+        }),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok || (data.success !== 'true' && data.success !== true)) {
+        throw new Error(data.message || 'No se pudo enviar el formulario.')
+      }
+
+      setEnviado(true)
+      setFormData({ nombre: '', email: '', mensaje: '' })
+    } catch {
+      const subject = encodeURIComponent(`Consulta de ${formData.nombre}`)
+      const body = encodeURIComponent(
+        `Nombre: ${formData.nombre}\nCorreo: ${formData.email}\n\nMensaje:\n${formData.mensaje}`
+      )
+      window.location.href = `mailto:aguilar.daniel.gonzalo@gmail.com?subject=${subject}&body=${body}`
+      setErrorEnvio('No se pudo enviar automáticamente. Se abrió tu cliente de correo para completar el envío.')
+    } finally {
+      setEnviando(false)
+    }
   }
 
   return (
@@ -142,11 +180,15 @@ function App() {
                 <button className="btn-primary" onClick={() => setEnviado(false)}>Enviar otra consulta</button>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="contacto-form">
+              <form
+                onSubmit={handleSubmit}
+                className="contacto-form"
+              >
                 <div className="form-group">
                   <label>Nombre</label>
                   <input 
                     type="text" 
+                    name="nombre"
                     required 
                     value={formData.nombre} 
                     onChange={(e) => setFormData({...formData, nombre: e.target.value})}
@@ -157,6 +199,7 @@ function App() {
                   <label>Correo Electrónico</label>
                   <input 
                     type="email" 
+                    name="email"
                     required 
                     value={formData.email} 
                     onChange={(e) => setFormData({...formData, email: e.target.value})}
@@ -167,13 +210,17 @@ function App() {
                   <label>Mensaje / Consulta de Preparado</label>
                   <textarea 
                     rows="4" 
+                    name="mensaje"
                     required 
                     value={formData.mensaje} 
                     onChange={(e) => setFormData({...formData, mensaje: e.target.value})}
                     placeholder="Describí tu consulta botánica o pedido..."
                   ></textarea>
                 </div>
-                <button type="submit" className="btn-primary">Enviar Mensaje</button>
+                {errorEnvio && <p className="mensaje-error">{errorEnvio}</p>}
+                <button type="submit" className="btn-primary" disabled={enviando}>
+                  {enviando ? 'Enviando...' : 'Enviar Mensaje'}
+                </button>
               </form>
             )}
           </section>
